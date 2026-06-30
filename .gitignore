@@ -1,0 +1,16 @@
+# Database and snapshots
+data/monitor.db
+data/snapshots/
+
+# Large model weights
+models/yolov8n-pose.pt
+
+# Python compiled files
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Local configuration / IDEs
+.vscode/
+.idea/

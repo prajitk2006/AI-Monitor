@@ -1,0 +1,30 @@
+[
+  {
+    "id": "CAM-01",
+    "label": "Webcam",
+    "source": 0,
+    "enabled": true,
+    "location": "Primary"
+  },
+  {
+    "id": "CAM-02",
+    "label": "Entrance",
+    "source": 1,
+    "enabled": false,
+    "location": "Front Door"
+  },
+  {
+    "id": "CAM-03",
+    "label": "Corridor",
+    "source": "rtsp://username:password@192.168.1.100:554/stream1",
+    "enabled": false,
+    "location": "Hallway"
+  },
+  {
+    "id": "CAM-04",
+    "label": "Parking",
+    "source": "rtsp://username:password@192.168.1.101:554/stream1",
+    "enabled": false,
+    "location": "Outdoor"
+  }
+]

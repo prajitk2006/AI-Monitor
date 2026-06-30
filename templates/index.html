@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vision Monitor — Patient Surveillance</title>
+
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+
+        :root {
+            --bg:       #0d0d0f;
+            --surface:  #141416;
+            --border:   #1e1e22;
+            --muted:    #3a3a42;
+            --text:     #e8e8ec;
+            --dim:      #6b6b78;
+            --green:    #22c55e;
+            --red:      #ef4444;
+            --amber:    #f59e0b;
+            --accent:   #6366f1;
+            --mono:     'JetBrains Mono', monospace;
+        }
+
+        html, body {
+            height: 100%;
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            overflow: hidden;
+        }
+
+        /* ─── Header ─────────────────────────────────────── */
+        #app-header {
+            height: 52px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            border-bottom: 1px solid var(--border);
+            background: var(--surface);
+            flex-shrink: 0;
+        }
+
+        .logo-wrap { display: flex; align-items: center; gap: 10px; }
+
+        .logo-icon {
+            width: 26px; height: 26px;
+            background: var(--accent);
+            border-radius: 6px;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        .logo-name  { font-size: 14px; font-weight: 600; letter-spacing: -.3px; }
+        .logo-sub   { font-size: 10px; color: var(--dim); margin-top: 1px; }
+
+        /* layout toggle buttons */
+        .layout-btn {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 32px; height: 28px;
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            background: transparent;
+            color: var(--dim);
+            font-size: 13px;
+            cursor: pointer;
+            transition: all .15s;
+        }
+        .layout-btn:hover   { border-color: var(--muted); color: var(--text); }
+        .layout-btn.active  { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+        .live-badge {
+            display: flex; align-items: center; gap: 6px;
+            font-size: 11px; font-weight: 500; color: var(--green);
+            text-transform: uppercase; letter-spacing: .5px;
+        }
+        .live-dot {
+            width: 7px; height: 7px; border-radius: 50%;
+            background: var(--green);
+            animation: pulse 1.8s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%,100% { opacity:1; transform:scale(1); }
+            50%      { opacity:.4; transform:scale(.85); }
+        }
+        .clock { font-family: var(--mono); font-size: 12px; color: var(--dim); }
+
+        .back-btn {
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--text);
+            text-decoration: none;
+            background: var(--border);
+            border: 1px solid var(--muted);
+            padding: 4px 10px;
+            border-radius: 5px;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .back-btn:hover {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+
+        /* ─── Body layout ─────────────────────────────────── */
+        #app-body {
+            display: flex;
+            height: calc(100vh - 52px - 38px); /* header + footer */
+            overflow: hidden;
+        }
+
+        /* ─── Camera Area (Autoresizes to fit browser) ────── */
+        #cam-area {
+            flex: 1;
+            padding: 12px;
+            border-right: 1px solid var(--border);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #cam-grid {
+            display: grid;
+            gap: 12px;
+            width: 100%;
+            height: 100%;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Column grid items transitions */
+        #cam-grid > div {
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+        }
+
+        /* camera tile */
+        .cam-tile {
+            position: relative;
+            background: #080809;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+            width: 100%;
+            height: 100%;
+            transition: border-color 0.4s ease;
+        }
+        .cam-tile:hover { border-color: var(--muted); }
+        .cam-tile.is-main { border-color: var(--accent); border-width: 2px; }
+
+        .cam-tile img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        /* offline tile */
+        .cam-offline {
+            position: absolute; inset: 0;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            gap: 8px;
+            color: var(--muted);
+            background: #0d0d0f;
+        }
+        .cam-offline i { font-size: 26px; opacity: .4; }
+        .cam-offline span { font-size: 11px; opacity: .5; }
+
+        /* tile overlay label */
+        .cam-label {
+            position: absolute; bottom: 0; left: 0; right: 0;
+            padding: 20px 10px 6px;
+            background: linear-gradient(transparent, rgba(0,0,0,.75));
+            display: flex; align-items: center; justify-content: space-between;
+            pointer-events: none;
+        }
+        .cam-label-id {
+            font-family: var(--mono); font-size: 10px; font-weight: 500;
+            color: rgba(255,255,255,.7);
+        }
+        .cam-label-status {
+            font-size: 10px; font-weight: 500;
+            display: flex; align-items: center; gap: 4px;
+        }
+        .cam-label-status.online  { color: var(--green); }
+        .cam-label-status.offline { color: var(--muted); }
+
+        /* corner brackets on main cam */
+        .cam-tile.is-main::before,
+        .cam-tile.is-main::after {
+            content: '';
+            position: absolute;
+            width: 14px; height: 14px;
+            border-color: var(--accent);
+            border-style: solid;
+            opacity: .7;
+            pointer-events: none;
+            z-index: 2;
+        }
+        .cam-tile.is-main::before { top:8px; left:8px; border-width:1.5px 0 0 1.5px; }
+        .cam-tile.is-main::after  { bottom:8px; right:8px; border-width:0 1.5px 1.5px 0; }
+
+        /* expand button */
+        .cam-expand {
+            position: absolute; top: 8px; right: 8px;
+            width: 26px; height: 26px;
+            border-radius: 5px;
+            background: rgba(0,0,0,.5);
+            border: 1px solid rgba(255,255,255,.1);
+            color: rgba(255,255,255,.6);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12px;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity .15s;
+            z-index: 3;
+        }
+        .cam-tile:hover .cam-expand { opacity: 1; }
+
+        /* Camera Flash Alert Animation */
+        @keyframes tile-alert-flash {
+            0%, 100% { border-color: var(--border); box-shadow: none; }
+            50% { border-color: var(--red); box-shadow: 0 0 15px rgba(239, 68, 68, 0.4); }
+        }
+        .cam-tile.patient-alerting {
+            animation: tile-alert-flash 1s infinite;
+            border-width: 2px;
+        }
+
+        /* ─── Sidebar ──────────────────────────────────────── */
+        #sidebar {
+            width: 300px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .panel-label {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 9px 16px;
+            border-bottom: 1px solid var(--border);
+            font-size: 10px; font-weight: 500;
+            color: var(--dim);
+            text-transform: uppercase; letter-spacing: .8px;
+            flex-shrink: 0;
+        }
+
+        /* stats */
+        .stats-row {
+            display: grid; grid-template-columns: 1fr 1fr;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+        .stat { padding: 12px 16px; }
+        .stat + .stat { border-left: 1px solid var(--border); }
+        .stat-val  { font-family: var(--mono); font-size: 20px; font-weight: 500; line-height: 1; }
+        .stat-lbl  { font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: .5px; margin-top: 3px; }
+
+        /* subject list */
+        #subject-section {
+            flex: 1; display: flex; flex-direction: column; overflow: hidden;
+            border-bottom: 1px solid var(--border);
+        }
+        #subject-scroll { flex:1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
+        #subject-scroll::-webkit-scrollbar { width: 3px; }
+        #subject-scroll::-webkit-scrollbar-thumb { background: var(--muted); border-radius:2px; }
+
+        .no-data { padding: 28px 16px; text-align: center; color: var(--dim); font-size: 11px; }
+
+        .subject-row {
+            display: grid; grid-template-columns: auto 1fr 8px;
+            align-items: center; gap: 10px;
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border);
+            transition: background .15s;
+        }
+        .subject-row:hover { background: rgba(255,255,255,.02); }
+        .subject-row.abnormal { background: rgba(239,68,68,.04); }
+        .subject-row.abnormal:hover { background: rgba(239,68,68,.07); }
+
+        .subj-id {
+            font-family: var(--mono); font-size: 9px; font-weight: 500;
+            color: var(--dim);
+            background: var(--border);
+            border-radius: 4px;
+            padding: 3px 6px;
+            text-align: center;
+        }
+        .subject-row.abnormal .subj-id { color: var(--red); background: rgba(239,68,68,.15); }
+
+        .subj-info { display: flex; flex-direction: column; gap: 2px; }
+        .subj-status { font-size: 12px; font-weight: 500; color: var(--text); }
+        .subject-row.abnormal .subj-status { color: var(--red); }
+        .subj-hr { font-family: var(--mono); font-size: 10px; color: var(--dim); }
+
+        .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+        .subject-row.abnormal .status-dot { background: var(--red); animation: pulse .9s ease-in-out infinite; }
+        .subject-row.risk-high .status-dot { background: var(--amber); animation: pulse .9s ease-in-out infinite; }
+
+        /* Risk score bar */
+        .risk-bar-wrap {
+            margin-top: 4px;
+            height: 4px;
+            border-radius: 3px;
+            background: var(--border);
+            overflow: hidden;
+        }
+        .risk-bar-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.6s ease, background 0.4s;
+        }
+        .risk-bar-fill.low    { background: var(--green); }
+        .risk-bar-fill.medium { background: var(--amber); }
+        .risk-bar-fill.high   { background: var(--red); }
+
+        /* Predicted next badge */
+        .next-badge {
+            display: inline-block;
+            font-size: 9px;
+            font-weight: 600;
+            letter-spacing: .3px;
+            text-transform: uppercase;
+            padding: 1px 6px;
+            border-radius: 3px;
+            margin-top: 3px;
+        }
+        .next-badge.low    { background: rgba(34,197,94,.12);  color: var(--green); }
+        .next-badge.medium { background: rgba(245,158,11,.12); color: var(--amber); }
+        .next-badge.high   { background: rgba(239,68,68,.15);  color: var(--red); }
+
+        /* Precaution line */
+        .precaution-line {
+            font-size: 9px;
+            color: var(--amber);
+            margin-top: 3px;
+            line-height: 1.4;
+            display: none;
+        }
+        .subject-row.abnormal .precaution-line,
+        .subject-row.risk-high .precaution-line { display: block; }
+
+        /* alerts */
+
+        #alert-section { flex: 0 0 190px; display: flex; flex-direction: column; overflow: hidden; }
+        #alert-scroll { flex:1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--muted) transparent; }
+        #alert-scroll::-webkit-scrollbar { width: 3px; }
+        #alert-scroll::-webkit-scrollbar-thumb { background: var(--muted); border-radius:2px; }
+
+        .alert-item {
+            display: flex; align-items: flex-start; gap: 8px;
+            padding: 8px 16px;
+            border-bottom: 1px solid var(--border);
+            font-size: 11px; line-height: 1.5;
+            animation: fadeSlide .22s ease;
+        }
+        @keyframes fadeSlide {
+            from { opacity:0; transform: translateY(-3px); }
+            to   { opacity:1; transform: translateY(0); }
+        }
+        .alert-time { font-family: var(--mono); font-size: 10px; color: var(--amber); white-space: nowrap; flex-shrink:0; margin-top:1px; }
+        .alert-msg  { color: var(--dim); }
+        .alert-msg strong { color: var(--text); font-weight: 500; }
+        .no-alerts  { padding: 18px; text-align: center; color: var(--muted); font-size: 11px; }
+
+        /* ─── Footer ───────────────────────────────────────── */
+        #app-footer {
+            height: 38px;
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 20px;
+            border-top: 1px solid var(--border);
+            background: var(--surface);
+            font-size: 10px; color: var(--muted);
+            flex-shrink: 0;
+        }
+        .model-tag {
+            font-family: var(--mono); font-size: 10px; color: var(--accent);
+            background: rgba(99,102,241,.1);
+            border: 1px solid rgba(99,102,241,.2);
+            border-radius: 4px;
+            padding: 2px 8px;
+        }
+
+        /* ─── Fullscreen overlay ──────────────────────────── */
+        #fs-overlay {
+            display: none;
+            position: fixed; inset: 0;
+            background: #000;
+            z-index: 9999;
+            flex-direction: column;
+        }
+        #fs-overlay.open { display: flex; }
+        #fs-overlay img { flex:1; object-fit: contain; width: 100%; }
+        #fs-close {
+            position: absolute; top: 14px; right: 14px;
+            width: 34px; height: 34px;
+            border-radius: 50%;
+            background: rgba(255,255,255,.1);
+            border: none; color: #fff; font-size: 18px;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+        }
+        #fs-close:hover { background: rgba(255,255,255,.2); }
+    </style>
+</head>
+<body>
+
+<!-- ── Header ── -->
+<header id="app-header">
+    <div class="logo-wrap">
+        <div class="logo-icon">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <circle cx="7" cy="7" r="2.5" fill="white"/>
+                <circle cx="7" cy="7" r="5.5" stroke="white" stroke-opacity=".4" stroke-width="1"/>
+            </svg>
+        </div>
+        <div>
+            <div class="logo-name">Vision Monitor</div>
+            <div class="logo-sub">YOLOv8-pose · Patient Monitoring</div>
+        </div>
+    </div>
+
+    <!-- Layout switcher -->
+    <div class="d-flex align-items-center gap-2">
+        <span style="font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;margin-right:4px;">Layout</span>
+        <button class="layout-btn active" id="btn-1x1" title="Single camera" onclick="setLayout('1x1')">
+            <i class="bi bi-square"></i>
+        </button>
+        <button class="layout-btn" id="btn-2x2" title="2×2 grid" onclick="setLayout('2x2')">
+            <i class="bi bi-grid"></i>
+        </button>
+        <button class="layout-btn" id="btn-1p2" title="1 main + 2 side" onclick="setLayout('1p2')">
+            <i class="bi bi-layout-split"></i>
+        </button>
+        <button class="layout-btn" id="btn-3x1" title="3 columns" onclick="setLayout('3x1')">
+            <i class="bi bi-grid-3x2-gap"></i>
+        </button>
+    </div>
+
+    <div class="d-flex align-items-center gap-3">
+        <a href="/logs" class="back-btn"><i class="bi bi-database"></i> Event Logs</a>
+        <div class="live-badge"><div class="live-dot"></div> Live</div>
+        <div class="clock" id="clock">--:--:--</div>
+    </div>
+</header>
+
+<!-- ── Body ── -->
+<div id="app-body">
+
+    <!-- Camera grid -->
+    <div id="cam-area">
+        <div id="cam-grid">
+            <!-- CAM-01 -->
+            <div id="col-cam1">
+                <div class="cam-tile is-main" id="tile-cam1" onclick="focusCamera('CAM-01')">
+                    <img src="" alt="CAM-01 live feed" id="img-cam1" class="d-none">
+                    <button class="cam-expand d-none" id="expand-cam1" title="Fullscreen" onclick="event.stopPropagation(); openFullscreen('/video_feed/CAM-01')">
+                        <i class="bi bi-fullscreen"></i>
+                    </button>
+                    <div class="cam-offline" id="offline-cam1">
+                        <i class="bi bi-camera-video-off"></i>
+                        <span>No signal</span>
+                    </div>
+                    <div class="cam-label">
+                        <span class="cam-label-id">CAM-01 · Webcam</span>
+                        <span class="cam-label-status offline" id="status-cam1"><i class="bi bi-circle" style="font-size:8px;"></i> Offline</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CAM-02 -->
+            <div id="col-cam2">
+                <div class="cam-tile" id="tile-cam2" onclick="focusCamera('CAM-02')">
+                    <img src="" alt="CAM-02 live feed" id="img-cam2" class="d-none">
+                    <button class="cam-expand d-none" id="expand-cam2" title="Fullscreen" onclick="event.stopPropagation(); openFullscreen('/video_feed/CAM-02')">
+                        <i class="bi bi-fullscreen"></i>
+                    </button>
+                    <div class="cam-offline" id="offline-cam2">
+                        <i class="bi bi-camera-video-off"></i>
+                        <span>No signal</span>
+                    </div>
+                    <div class="cam-label">
+                        <span class="cam-label-id">CAM-02 · Entrance</span>
+                        <span class="cam-label-status offline" id="status-cam2"><i class="bi bi-circle" style="font-size:8px;"></i> Offline</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CAM-03 -->
+            <div id="col-cam3">
+                <div class="cam-tile" id="tile-cam3" onclick="focusCamera('CAM-03')">
+                    <img src="" alt="CAM-03 live feed" id="img-cam3" class="d-none">
+                    <button class="cam-expand d-none" id="expand-cam3" title="Fullscreen" onclick="event.stopPropagation(); openFullscreen('/video_feed/CAM-03')">
+                        <i class="bi bi-fullscreen"></i>
+                    </button>
+                    <div class="cam-offline" id="offline-cam3">
+                        <i class="bi bi-camera-video-off"></i>
+                        <span>No signal</span>
+                    </div>
+                    <div class="cam-label">
+                        <span class="cam-label-id">CAM-03 · Corridor</span>
+                        <span class="cam-label-status offline" id="status-cam3"><i class="bi bi-circle" style="font-size:8px;"></i> Offline</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CAM-04 -->
+            <div id="col-cam4">
+                <div class="cam-tile" id="tile-cam4" onclick="focusCamera('CAM-04')">
+                    <img src="" alt="CAM-04 live feed" id="img-cam4" class="d-none">
+                    <button class="cam-expand d-none" id="expand-cam4" title="Fullscreen" onclick="event.stopPropagation(); openFullscreen('/video_feed/CAM-04')">
+                        <i class="bi bi-fullscreen"></i>
+                    </button>
+                    <div class="cam-offline" id="offline-cam4">
+                        <i class="bi bi-camera-video-off"></i>
+                        <span>No signal</span>
+                    </div>
+                    <div class="cam-label">
+                        <span class="cam-label-id">CAM-04 · Parking</span>
+                        <span class="cam-label-status offline" id="status-cam4"><i class="bi bi-circle" style="font-size:8px;"></i> Offline</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar">
+
+        <!-- Stats -->
+        <div class="stats-row">
+            <div class="stat">
+                <div class="stat-val" id="count-total">0</div>
+                <div class="stat-lbl">Detected</div>
+            </div>
+            <div class="stat">
+                <div class="stat-val" id="count-abnormal" style="color:var(--red)">0</div>
+                <div class="stat-lbl">Abnormal</div>
+            </div>
+        </div>
+
+        <!-- Subject list -->
+        <div id="subject-section">
+            <div class="panel-label">
+                <span>Active Subjects</span>
+                <span id="cam-label-tag" style="font-family:var(--mono);font-size:9px;">All Cams</span>
+            </div>
+            <div id="subject-scroll">
+                <div class="no-data" id="no-subjects">No subjects in frame</div>
+            </div>
+        </div>
+
+        <!-- Alerts -->
+        <div id="alert-section">
+            <div class="panel-label">
+                <span>Real-time Alerts</span>
+                <span id="alert-count" style="font-family:var(--mono);font-size:9px;color:var(--red);display:none">0</span>
+            </div>
+            <div id="alert-scroll">
+                <div class="no-alerts" id="no-alerts">No alerts yet</div>
+            </div>
+        </div>
+
+    </aside>
+</div>
+
+<!-- ── Footer ── -->
+<footer id="app-footer">
+    <span>Patient Care Surveillance System &middot; Local</span>
+    <span class="model-tag">YOLOv8n-pose &middot; GradientBoosting</span>
+</footer>
+
+<!-- ── Fullscreen overlay ── -->
+<div id="fs-overlay">
+    <button id="fs-close" onclick="closeFullscreen()"><i class="bi bi-x"></i></button>
+    <img id="fs-img" src="" alt="Fullscreen feed">
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+/* ── Clock ─────────────────────────────────────── */
+function updateClock() {
+    document.getElementById('clock').textContent =
+        new Date().toLocaleTimeString('en-GB', { hour12: false });
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+/* ── Layout and camera focus switching ──────────── */
+let focusedCamId = 'CAM-01';
+let currentLayout = '1x1';
+
+function setLayout(mode) {
+    currentLayout = mode;
+
+    // Update button active state
+    document.querySelectorAll('.layout-btn').forEach(b => b.classList.remove('active'));
+    const btn = document.getElementById('btn-' + mode);
+    if (btn) btn.classList.add('active');
+
+    renderLayout();
+}
+
+function focusCamera(camId) {
+    focusedCamId = camId;
+
+    // Update active highlight classes
+    document.querySelectorAll('.cam-tile').forEach(tile => {
+        tile.classList.remove('is-main');
+    });
+    const suffix = camId.replace("CAM-0", "");
+    const tile = document.getElementById(`tile-cam${suffix}`);
+    if (tile) tile.classList.add('is-main');
+
+    renderLayout();
+}
+
+function renderLayout() {
+    const allCams = ['CAM-01', 'CAM-02', 'CAM-03', 'CAM-04'];
+    
+    // Position focused camera first, then list the rest
+    const orderedCams = [focusedCamId, ...allCams.filter(id => id !== focusedCamId)];
+    
+    const grid = document.getElementById('cam-grid');
+    if (!grid) return;
+    
+    grid.style.display = 'grid';
+    grid.style.gap = '10px';
+    
+    if (currentLayout === '1x1') {
+        grid.style.gridTemplateColumns = '1fr';
+        grid.style.gridTemplateRows = '1fr';
+    } else if (currentLayout === '2x2') {
+        grid.style.gridTemplateColumns = '1fr 1fr';
+        grid.style.gridTemplateRows = '1fr 1fr';
+    } else if (currentLayout === '1p2') {
+        grid.style.gridTemplateColumns = '2fr 1fr';
+        grid.style.gridTemplateRows = '1fr 1fr';
+    } else if (currentLayout === '3x1') {
+        grid.style.gridTemplateColumns = '1fr 1fr 1fr';
+        grid.style.gridTemplateRows = '1fr';
+    }
+    
+    allCams.forEach((id) => {
+        const suffix = id.replace("CAM-0", "");
+        const col = document.getElementById(`col-cam${suffix}`);
+        const tile = document.getElementById(`tile-cam${suffix}`);
+        if (!col) return;
+        
+        const pos = orderedCams.indexOf(id);
+        
+        // Apply flex order and reset grid spans
+        col.style.order = pos;
+        col.style.gridRow = '';
+        col.style.gridColumn = '';
+        col.classList.remove('d-none');
+        
+        if (tile) {
+            tile.style.aspectRatio = 'auto'; // Break standard 16/9 aspect-ratio to auto-fill grid cells
+        }
+        
+        if (currentLayout === '1x1') {
+            if (pos === 0) {
+                // Only show primary
+            } else {
+                col.classList.add('d-none');
+            }
+        } else if (currentLayout === '2x2') {
+            // Equal cells
+        } else if (currentLayout === '1p2') {
+            if (pos === 0) {
+                // Main spans 2 rows
+                col.style.gridRow = 'span 2';
+            } else if (pos < 3) {
+                // Side tiles
+            } else {
+                col.classList.add('d-none');
+            }
+        } else if (currentLayout === '3x1') {
+            if (pos < 3) {
+                // Show 3 columns
+            } else {
+                col.classList.add('d-none');
+            }
+        }
+    });
+}
+
+// Initial layout render
+renderLayout();
+
+/* ── Camera Online/Offline Feed Updates ───────────── */
+function updateCameraFeeds() {
+    fetch('/cameras')
+        .then(r => r.json())
+        .then(configs => {
+            configs.forEach(cfg => {
+                const id = cfg.id; // e.g. "CAM-01"
+                const suffix = id.replace("CAM-0", ""); // "1", "2", "3", "4"
+                
+                const img = document.getElementById(`img-cam${suffix}`);
+                const expand = document.getElementById(`expand-cam${suffix}`);
+                const offline = document.getElementById(`offline-cam${suffix}`);
+                const statusSpan = document.getElementById(`status-cam${suffix}`);
+                
+                if (!img) return;
+                
+                if (cfg.online) {
+                    if (img.classList.contains('d-none')) {
+                        img.src = `/video_feed/${id}`;
+                        img.classList.remove('d-none');
+                        if (expand) expand.classList.remove('d-none');
+                        if (offline) offline.classList.add('d-none');
+                    }
+                    if (statusSpan) {
+                        statusSpan.className = "cam-label-status online";
+                        statusSpan.innerHTML = `<i class="bi bi-record-circle-fill" style="font-size:8px;"></i> Online`;
+                    }
+                } else {
+                    img.classList.add('d-none');
+                    img.src = "";
+                    if (expand) expand.classList.add('d-none');
+                    if (offline) offline.classList.remove('d-none');
+                    if (statusSpan) {
+                        statusSpan.className = "cam-label-status offline";
+                        statusSpan.innerHTML = `<i class="bi bi-circle" style="font-size:8px;"></i> Offline`;
+                    }
+                }
+            });
+        })
+        .catch(() => {});
+}
+setInterval(updateCameraFeeds, 5000);
+updateCameraFeeds(); // Initial run
+
+/* ── Activity polling ───────────────────────────── */
+function fetchActivityData() {
+    fetch('/activity_data')
+        .then(r => r.json())
+        .then(data => {
+            const scroll  = document.getElementById('subject-scroll');
+            const noSubj  = document.getElementById('no-subjects');
+
+            document.getElementById('count-total').textContent    = data.length;
+            document.getElementById('count-abnormal').textContent = data.filter(s => s.status === 'Abnormal' || (s.risk_level || '') === 'HIGH').length;
+
+
+            if (data.length === 0) {
+                scroll.innerHTML = '';
+                scroll.appendChild(noSubj || Object.assign(document.createElement('div'), { className:'no-data', textContent:'No subjects in frame' }));
+                return;
+            }
+
+            // Build subject rows
+            scroll.innerHTML = data.map(s => {
+                const ab          = s.status === 'Abnormal';
+                const riskLevel   = (s.risk_level  || 'LOW').toLowerCase();
+                const riskScore   = s.risk_score   || 0;
+                const nextState   = s.predicted_next || 'Stable';
+                const precaution  = s.precaution   || '';
+                const isHighRisk  = riskLevel === 'high';
+                const rowClass    = ab ? 'abnormal' : (isHighRisk ? 'risk-high' : '');
+
+                return `<div class="subject-row ${rowClass}">
+                    <div class="subj-id">${s.camera_id} #${s.id}</div>
+                    <div class="subj-info" style="flex:1;">
+                        <div style="display:flex;align-items:center;justify-content:space-between;">
+                            <span class="subj-status">${s.status}</span>
+                            <span class="subj-hr">${s.hr} bpm</span>
+                        </div>
+                        <div class="risk-bar-wrap">
+                            <div class="risk-bar-fill ${riskLevel}" style="width:${riskScore}%"></div>
+                        </div>
+                        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:2px;">
+                            <span style="font-size:9px;color:var(--dim);">Risk ${riskScore}/100</span>
+                            <span class="next-badge ${riskLevel}">→ ${nextState}</span>
+                        </div>
+                        <div class="precaution-line">${precaution}</div>
+                    </div>
+                    <div class="status-dot"></div>
+                </div>`;
+            }).join('');
+
+        })
+        .catch(() => {});
+}
+
+setInterval(fetchActivityData, 1000);
+fetchActivityData();
+
+/* ── SSE Live Alerts & Switching ─────────────────── */
+let alertCount = 0;
+const alertScroll = document.getElementById('alert-scroll');
+const noAlerts = document.getElementById('no-alerts');
+
+// Request Web Notifications permission
+if (window.Notification && Notification.permission !== 'granted') {
+    Notification.requestPermission();
+}
+
+const alertSource = new EventSource('/stream/alerts');
+alertSource.onmessage = function(event) {
+    const alertData = JSON.parse(event.data);
+    alertCount++;
+
+    // Remove no-alerts placeholder if still there
+    const placeholder = document.getElementById('no-alerts');
+    if (placeholder) placeholder.remove();
+
+    // Update alert count badge in UI
+    const ac = document.getElementById('alert-count');
+    ac.style.display = 'inline';
+    ac.textContent = alertCount;
+
+    // Desktop notification
+    if (window.Notification && Notification.permission === 'granted') {
+        new Notification(`⚠️ Patient Alert - ${alertData.camera_label} (${alertData.location})`, {
+            body: `Subject #${alertData.subject_id} detected as Abnormal (${alertData.heart_rate} bpm)`,
+            icon: alertData.snapshot || ''
+        });
+    }
+
+    // Auto-focus and highlight the camera tile that reported abnormal event
+    if (alertData.camera_id) {
+        // Switch layout to focus on the alerting camera feed
+        focusCamera(alertData.camera_id);
+        
+        // Add visual flash effect to the alerting tile
+        const suffix = alertData.camera_id.replace("CAM-0", "");
+        const tile = document.getElementById(`tile-cam${suffix}`);
+        if (tile) {
+            tile.classList.add('patient-alerting');
+            // Remove flash after 5 seconds
+            setTimeout(() => {
+                tile.classList.remove('patient-alerting');
+            }, 5000);
+        }
+    }
+
+    // Append to UI list
+    const item = document.createElement('div');
+    item.className = 'alert-item';
+    const isPredictive = alertData.status === 'Predictive Risk';
+    const riskBadge = alertData.risk_level
+        ? `<span style="font-size:9px;font-weight:600;padding:1px 5px;border-radius:3px;background:rgba(245,158,11,.15);color:var(--amber);margin-left:5px;">${alertData.risk_level}</span>`
+        : '';
+    const precautionLine = alertData.precaution
+        ? `<br><span style="font-size:9px;color:var(--amber);">${alertData.precaution}</span>`
+        : '';
+    const nextLine = alertData.predicted_next && alertData.predicted_next !== 'Stable'
+        ? ` &rarr; <em>${alertData.predicted_next}</em>`
+        : '';
+    item.innerHTML = `
+        <span class="alert-time">${alertData.timestamp}</span>
+        <span class="alert-msg"><strong>${alertData.camera_label} #${alertData.subject_id}</strong>${riskBadge} &mdash; ${isPredictive ? '&#x26A0;&#xFE0F; Predictive' : 'Abnormal'} &middot; ${alertData.heart_rate} bpm${nextLine} &middot; <em>${alertData.location}</em>${precautionLine}</span>`;
+    alertScroll.prepend(item);
+
+
+    // Keep history at max 30 items
+    while (alertScroll.children.length > 30) {
+        alertScroll.removeChild(alertScroll.lastChild);
+    }
+};
+</script>
+</body>
+</html>
