@@ -4,7 +4,7 @@ from flask import Flask, render_template, Response, jsonify, send_from_directory
 import cv2
 import json
 import time
-import webbrowser
+import webview
 from datetime import datetime
 
 # Inject core folder into python search path
@@ -246,16 +246,17 @@ def serve_snapshot(filename):
 if __name__ == '__main__':
     print_banner()
 
-    # Auto-open the browser after a short delay
     import threading
-    def _open_browser():
-        time.sleep(2.0)
-        webbrowser.open('http://127.0.0.1:5000')
-    threading.Thread(target=_open_browser, daemon=True).start()
 
-    # Ensure cleanup on shutdown
-    try:
+    def run_server():
         app.run(host='0.0.0.0', port=5000, debug=False, use_reloader=False)
+
+    server_thread = threading.Thread(target=run_server, daemon=True)
+    server_thread.start()
+
+    try:
+        webview.create_window('Vision Monitor', 'http://127.0.0.1:5000')
+        webview.start()
     except KeyboardInterrupt:
         print("\n[Vision Monitor] Shutting down...")
     finally:
